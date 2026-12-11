@@ -1,0 +1,46 @@
+name: personal-langbot
+
+x-langbot-image: &langbot-image ${LANGBOT_IMAGE:-rockchin/langbot:v4.12.1}
+
+services:
+  langbot:
+    image: *langbot-image
+    environment:
+      TZ: Asia/Shanghai
+      BOX__ENABLED: 'false'
+      SPACE__DISABLE_TELEMETRY: 'true'
+    ports:
+      - '127.0.0.1:5300:5300'
+    volumes:
+      - ./.runtime/langbot:/app/data
+    depends_on:
+      - langbot_plugin_runtime
+      - todo
+
+  langbot_plugin_runtime:
+    image: *langbot-image
+    command: [uv, run, --no-sync, -m, langbot_plugin.cli.__init__, rt]
+    volumes:
+      - ./.runtime/langbot/plugins:/app/data/plugins
+      - ./.runtime/langbot/plugin-runtime:/app/data/plugin-runtime
+
+  todo:
+    image: *langbot-image
+    entrypoint: [uv, run, --no-sync, python, /tools/todo.py]
+    environment:
+      TODO_DB: /state/todos.sqlite3
+    volumes:
+      - ./tools:/tools:ro
+      - ./.runtime/todo:/state
+
+  weather:
+    image: *langbot-image
+    entrypoint: [uv, run, --no-sync, python, /tools/weather.py]
+    volumes:
+      - ./tools:/tools:ro
+
+  personal_brief:
+    image: *langbot-image
+    entrypoint: [uv, run, --no-sync, python, /tools/brief_mcp.py]
+    volumes:
+      - ./tools:/tools:ro

@@ -1,0 +1,5 @@
+/.runtime/
+/.env
+/.env.*
+/.ollama-pull.log
+__pycache__/
