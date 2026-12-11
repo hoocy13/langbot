@@ -5,6 +5,7 @@ x-langbot-image: &langbot-image ${LANGBOT_IMAGE:-rockchin/langbot:v4.12.1}
 services:
   langbot:
     image: *langbot-image
+    restart: unless-stopped
     environment:
       TZ: Asia/Shanghai
       BOX__ENABLED: 'false'
@@ -19,6 +20,7 @@ services:
 
   langbot_plugin_runtime:
     image: *langbot-image
+    restart: unless-stopped
     command: [uv, run, --no-sync, -m, langbot_plugin.cli.__init__, rt]
     volumes:
       - ./.runtime/langbot/plugins:/app/data/plugins
@@ -26,6 +28,7 @@ services:
 
   todo:
     image: *langbot-image
+    restart: unless-stopped
     entrypoint: [uv, run, --no-sync, python, /tools/todo.py]
     environment:
       TODO_DB: /state/todos.sqlite3
@@ -41,6 +44,7 @@ services:
 
   personal_brief:
     image: *langbot-image
+    restart: unless-stopped
     entrypoint: [uv, run, --no-sync, python, /tools/brief_mcp.py]
     volumes:
       - ./tools:/tools:ro
