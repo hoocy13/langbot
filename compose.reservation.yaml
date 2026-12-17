@@ -1,0 +1,24 @@
+name: langbot-reservation-reminder
+
+services:
+  reservation-reminder:
+    build:
+      context: ./tools
+      dockerfile: reservation.Dockerfile
+    restart: unless-stopped
+    command: [/app/.venv/bin/python, /tools/reservation_mcp.py]
+    volumes:
+      - ./tools:/tools:ro
+    secrets:
+      - reservation_ods_url
+    networks:
+      - langbot
+
+secrets:
+  reservation_ods_url:
+    file: ./.runtime/reservation-ods-url
+
+networks:
+  langbot:
+    external: true
+    name: personal-langbot_default

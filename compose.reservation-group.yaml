@@ -1,0 +1,25 @@
+name: langbot-reservation-group
+services:
+  reservation-group:
+    build:
+      context: ./tools
+      dockerfile: reservation_group.Dockerfile
+    restart: unless-stopped
+    entrypoint: [/app/.venv/bin/python, /tools/reservation_group.py]
+    volumes:
+      - ./tools:/tools:ro
+      - ./.runtime/langbot:/app/data:ro
+    secrets:
+      - reservation_ods_url
+      - reservation_group_key
+    networks:
+      - langbot
+secrets:
+  reservation_ods_url:
+    file: ./.runtime/reservation-ods-url
+  reservation_group_key:
+    file: ./.runtime/reservation-group-key
+networks:
+  langbot:
+    external: true
+    name: personal-langbot_default

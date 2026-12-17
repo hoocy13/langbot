@@ -2,11 +2,9 @@
 
 import argparse
 from datetime import date, datetime, timedelta, timezone
+from io import StringIO
 
 from sqlalchemy import text
-
-from app.db.ods import ods_engine
-
 
 BEIJING = timezone(timedelta(hours=8))
 BI_PATH = "/inventory/reservations"
@@ -31,33 +29,55 @@ SOURCE_COVERAGE = text("""
 """)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--date", type=date.fromisoformat, default=datetime.now(BEIJING).date())
-    today = parser.parse_args().date
+def build_reminder(engine, today, heading):
     tomorrow = today + timedelta(days=1)
-    if ods_engine is None:
-        raise SystemExit("BI ODS 未配置，无法生成预览。")
-
-    with ods_engine.connect() as connection:
+    with engine.connect() as connection:
         connection.exec_driver_sql("START TRANSACTION READ ONLY")
         coverage = connection.execute(SOURCE_COVERAGE).mappings().one()
         orders = connection.execute(
             EXPIRING_ORDERS, {"start": today, "end": tomorrow + timedelta(days=1)}
         ).mappings().all()
 
-    print("预留单到期提醒（本地预览）")
-    print(f"BI 最新记录时间：单头 {coverage.headers_updated_at or '未知'}，明细 {coverage.details_updated_at or '未知'}")
+    output = StringIO()
+    print(heading, file=output)
+    headers_updated = coverage.headers_updated_at
+    details_updated = coverage.details_updated_at
+    if headers_updated and headers_updated == details_updated:
+        print(f"BI 最新记录：{headers_updated}（北京时间）", file=output)
+    else:
+        print(
+            f"BI 最新记录：单头 {headers_updated or '未知'}｜明细 {details_updated or '未知'}",
+            file=output,
+        )
+    print(f"合计 {len(orders)} 单", file=output)
     for label, day in (("今天", today), ("明天", tomorrow)):
         due = [order for order in orders if str(order.expires_at)[:10] == day.isoformat()]
-        print(f"\n{label}（{day}）｜{len(due)} 单")
+        print(f"\n{label}到期（{day}）｜{len(due)} 单", file=output)
         for order in due:
+            quantity = format(order.remaining, ",f")
+            if "." in quantity:
+                quantity = quantity.rstrip("0").rstrip(".")
+            expiry = order.expires_at.strftime("%H:%M:%S")
+            release = order.release_rule if order.release_rule is not None else "未设置释放方式"
             print(
-                f"• {order.number}｜到期 {order.expires_at}｜{order.warehouse or '仓库未填'}"
-                f"｜{order.reserved_for or '预留对象未填'}｜剩余 {order.remaining:f}"
-                f"｜状态 {order.status or '未填'}｜到期释放设置 {order.release_rule if order.release_rule is not None else '未填'}"
+                f"\n• {order.number}｜{expiry} 到期｜剩余 {quantity}\n"
+                f"  {order.warehouse or '仓库未填'}｜{order.status or '状态未填'}｜{release}\n"
+                f"  预留对象：{order.reserved_for or '未填'}",
+                file=output,
             )
-    print(f"\nBI 预留单分析：{BI_PATH}")
+    print(f"\nBI 预留单分析：{BI_PATH}", file=output)
+    return output.getvalue().rstrip()
+
+
+def main():
+    from app.db.ods import ods_engine
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--date", type=date.fromisoformat, default=datetime.now(BEIJING).date())
+    today = parser.parse_args().date
+    if ods_engine is None:
+        raise SystemExit("BI ODS 未配置，无法生成预览。")
+    print(build_reminder(ods_engine, today, "预留单到期提醒（本地预览）"))
 
 
 if __name__ == "__main__":

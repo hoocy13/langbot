@@ -38,6 +38,7 @@ services:
 
   weather:
     image: *langbot-image
+    restart: unless-stopped
     entrypoint: [uv, run, --no-sync, python, /tools/weather.py]
     volumes:
       - ./tools:/tools:ro
